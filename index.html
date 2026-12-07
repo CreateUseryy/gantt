@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>일정 관리 간트차트</title>
+<script src="license-config.js"></script>
+<style>
+  :root { --main:#2F5597; --bg:#F4F6FA; --line:#E1E6EF; --red:#D93025; --LW:440px; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif; background:var(--bg); color:#222; font-size:14px; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--main); background:var(--main); color:#fff; border-radius:6px; padding:7px 14px; }
+  button.ghost { background:#fff; color:var(--main); }
+  button.danger { background:#fff; color:var(--red); border-color:var(--red); }
+  button.sm { padding:3px 9px; font-size:12px; }
+  input, select, textarea { font:inherit; border:1px solid #C9D1DF; border-radius:6px; padding:7px 8px; background:#fff; }
+  .hidden { display:none !important; }
+  .sp { flex:1; }
+
+  /* 라이선스 화면 */
+  #gate { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .gate-card { background:#fff; border-radius:14px; box-shadow:0 6px 30px rgba(0,0,0,.08); padding:36px; width:100%; max-width:460px; text-align:center; }
+  .gate-card h1 { color:var(--main); margin:0 0 6px; font-size:24px; }
+  .gate-card p { color:#666; margin:0 0 22px; line-height:1.6; }
+  .gate-card input { width:100%; padding:12px; font-family:Consolas,monospace; font-size:13px; }
+  .gate-card button { width:100%; margin-top:12px; padding:12px; font-size:15px; }
+  #gateMsg { color:var(--red); min-height:20px; margin-top:12px; font-size:13px; }
+
+  /* 앱 */
+  header { background:var(--main); color:#fff; padding:12px 20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  header h1 { font-size:18px; margin:0; }
+  .tabs button { background:transparent; border-color:rgba(255,255,255,.5); margin-left:4px; }
+  .tabs button.on { background:#fff; color:var(--main); }
+  main { padding:16px 20px; max-width:1500px; margin:0 auto; }
+  .toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+  .toolbar select { min-width:220px; font-weight:bold; }
+  .cards { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:14px; }
+  .card { background:#fff; border-radius:10px; padding:12px 16px; border:1px solid var(--line); }
+  .card .l { color:#777; font-size:12px; }
+  .card .v { font-size:20px; font-weight:bold; margin-top:4px; }
+  .pbar { height:6px; background:#EDF0F5; border-radius:4px; margin-top:8px; overflow:hidden; }
+  .pbar i { display:block; height:100%; background:var(--main); }
+  .panel { background:#fff; border-radius:10px; padding:14px 16px; border:1px solid var(--line); margin-bottom:14px; }
+  .panel h2 { font-size:15px; margin:0 0 10px; color:var(--main); }
+  .chart-head { display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
+  .zoom button { border-radius:0; margin-left:-1px; background:#fff; color:var(--main); }
+  .zoom button:first-child { border-radius:6px 0 0 6px; }
+  .zoom button:last-child { border-radius:0 6px 6px 0; }
+  .zoom button.on { background:var(--main); color:#fff; }
+  .hint { color:#777; font-size:12px; line-height:1.6; margin:8px 0 0; }
+  .red { color:var(--red); }
+  .empty { color:#999; text-align:center; padding:26px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { background:var(--main); color:#fff; padding:7px 6px; font-weight:normal; white-space:nowrap; }
+  td { border-bottom:1px solid var(--line); padding:6px; }
+  td.n { text-align:right; white-space:nowrap; }
+  td.link { color:var(--main); cursor:pointer; text-decoration:underline; }
+
+  /* 간트 */
+  .gwrap { overflow:auto; max-height:calc(100vh - 290px); min-height:260px; border:1px solid var(--line); border-radius:8px; position:relative; }
+  .grow { display:flex; height:34px; }
+  .gleft { position:sticky; left:0; z-index:3; width:var(--LW); min-width:var(--LW); background:#fff; border-right:1px solid #C9D1DF;
+           display:grid; grid-template-columns:1fr 72px 98px 42px; align-items:center; gap:6px; padding:0 8px; border-bottom:1px solid var(--line); font-size:13px; }
+  .gleft .nm { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; cursor:pointer; }
+  .gleft .nm:hover { color:var(--main); text-decoration:underline; }
+  .gleft .ow, .gleft .dt { color:#666; font-size:12px; white-space:nowrap; overflow:hidden; }
+  .gleft .pc { text-align:right; font-size:12px; }
+  .gtl { position:relative; border-bottom:1px solid var(--line); flex:none; }
+  .ghead { position:sticky; top:0; z-index:4; height:46px; }
+  .ghead .gleft { z-index:5; background:var(--main); color:#fff; font-size:12px; border-bottom:none; }
+  .ghead .gtl { background:#F0F3F9; border-bottom:1px solid #C9D1DF; }
+  .hc { position:absolute; height:23px; line-height:23px; font-size:11px; color:#555; border-left:1px solid #D5DBE6; padding-left:4px; overflow:hidden; white-space:nowrap; }
+  .hc.top { top:0; font-weight:bold; color:#333; }
+  .hc.d { top:23px; padding-left:0; text-align:center; }
+  .hc.we { color:#C0392B; }
+  .hc.td { background:var(--red); color:#fff; border-radius:3px; }
+  .grow.grp .gleft { background:#F0F3F9; font-weight:bold; }
+  .grow.grp .gleft .nm { cursor:default; text-decoration:none; color:#333; }
+  .gbody { position:relative; }
+  .gbg { position:absolute; top:0; bottom:0; z-index:0; pointer-events:none; }
+  .gbg .we { position:absolute; top:0; bottom:0; background:#F6F7FA; }
+  .gbg .wk { position:absolute; top:0; bottom:0; border-left:1px solid #EEF1F6; }
+  .gbg .today { position:absolute; top:0; bottom:0; width:2px; background:var(--red); opacity:.75; }
+  .bar { position:absolute; top:8px; height:18px; border-radius:4px; cursor:grab; z-index:2; touch-action:none; }
+  .bar .pg { position:absolute; left:0; top:0; bottom:0; border-radius:4px; }
+  .bar .bl { position:absolute; left:calc(100% + 6px); top:0; line-height:18px; font-size:12px; color:#333; white-space:nowrap; pointer-events:none; }
+  .bar .rz { position:absolute; right:-3px; top:0; bottom:0; width:9px; cursor:ew-resize; }
+  .bar.late { outline:2px solid var(--red); outline-offset:1px; }
+  .bar.dragging { cursor:grabbing; opacity:.85; }
+  .gbar { position:absolute; top:13px; height:8px; background:#5A6478; border-radius:2px; z-index:1; }
+  .gbar::before, .gbar::after { content:""; position:absolute; bottom:-5px; border:5px solid transparent; border-top-color:#5A6478; }
+  .gbar::before { left:-1px; } .gbar::after { right:-1px; }
+  .ms { position:absolute; top:9px; width:16px; height:16px; transform:rotate(45deg); cursor:grab; z-index:2; touch-action:none; border:2px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.25); }
+  .mlbl { position:absolute; top:8px; line-height:18px; font-size:12px; white-space:nowrap; color:#333; pointer-events:none; }
+  .ms.late { box-shadow:0 0 0 2px var(--red); }
+  .tip { position:fixed; z-index:50; background:#222; color:#fff; font-size:12px; padding:4px 8px; border-radius:4px; pointer-events:none; }
+
+  /* 모달 */
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; z-index:100; padding:16px; }
+  .mcard { background:#fff; border-radius:12px; padding:20px 22px; width:100%; max-width:520px; max-height:95vh; overflow:auto; }
+  .mcard h2 { margin:0 0 14px; font-size:18px; color:var(--main); }
+  .mcard label { display:block; font-size:12px; color:#555; margin-bottom:10px; }
+  .mcard label input:not([type=checkbox]):not([type=range]), .mcard label select, .mcard label textarea { display:block; width:100%; margin-top:4px; font-size:14px; color:#222; }
+  .mcard textarea { min-height:60px; resize:vertical; }
+  .mcard input[type=range] { width:100%; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .chk { display:flex !important; align-items:center; gap:6px; padding-top:20px; }
+  .mbtns { display:flex; gap:6px; margin-top:6px; align-items:center; }
+  .colors { display:flex; gap:6px; margin-top:6px; }
+  .colors span { width:24px; height:24px; border-radius:50%; cursor:pointer; border:3px solid #fff; box-shadow:0 0 0 1px #ccc; }
+  .colors span.on { box-shadow:0 0 0 2px #222; }
+  .print-title { display:none; }
+
+  @media (max-width:900px) { :root { --LW:300px; } .gleft { grid-template-columns:1fr 60px 0 36px; } .gleft .dt { display:none; } .cards { grid-template-columns:repeat(2,1fr); } }
+  @page { size: A4 landscape; margin:10mm; }
+  @media print {
+    body { background:#fff; }
+    header, .toolbar, .chart-head, .hint, #tab-list, #tab-settings, .modal { display:none !important; }
+    #tab-chart { display:block !important; }
+    .print-title { display:block; font-size:18px; margin:0 0 8px; }
+    main { padding:0; max-width:none; }
+    .panel { border:none; padding:0; }
+    .gwrap { overflow:visible; max-height:none; border:none; }
+    .gleft, .ghead { position:static; }
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ 라이선스 입력 ============ -->
+<div id="gate" class="hidden">
+  <div class="gate-card">
+    <h1>일정 관리 간트차트</h1>
+    <p>구매 시 받은 <b>라이선스 키</b>를 입력해 주세요.<br>한 번 입력하면 이 브라우저에서는 다시 묻지 않아요.</p>
+    <input id="keyInput" placeholder="라이선스 키 붙여넣기" autocomplete="off" spellcheck="false">
+    <button id="keyBtn">확인</button>
+    <div id="gateMsg"></div>
+  </div>
+</div>
+
+<!-- ============ 앱 ============ -->
+<div id="app" class="hidden">
+  <header>
+    <h1>일정 관리 간트차트</h1>
+    <div class="tabs">
+      <button data-tab="chart" class="on">간트차트</button>
+      <button data-tab="list">작업 현황</button>
+      <button data-tab="settings">설정</button>
+    </div>
+  </header>
+  <main>
+    <div class="toolbar">
+      <select id="projSel" title="프로젝트 선택"></select>
+      <button class="ghost" id="projNew">+ 새 프로젝트</button>
+      <button class="ghost" id="projRename">이름 변경</button>
+      <span class="sp"></span>
+      <button id="taskAdd">+ 작업 추가</button>
+    </div>
+    <h1 class="print-title" id="printTitle"></h1>
+    <div class="cards" id="cards"></div>
+
+    <section id="tab-chart">
+      <div class="panel">
+        <div class="chart-head">
+          <div class="zoom"><button data-z="day" class="on">일</button><button data-z="week">주</button><button data-z="month">월</button></div>
+          <button class="ghost" id="goToday">오늘로 이동</button>
+          <span class="sp"></span>
+          <button class="ghost" id="printBtn">인쇄 · PDF 저장</button>
+        </div>
+        <div class="gwrap" id="gwrap"></div>
+        <p class="hint">막대를 끌면 일정이 옮겨지고, 막대 오른쪽 끝을 끌면 기간이 바뀌어요. 막대나 작업 이름을 클릭하면 수정할 수 있어요.
+          빨간 테두리는 종료일이 지났는데 완료되지 않은 작업이에요.</p>
+      </div>
+    </section>
+
+    <section id="tab-list" class="hidden">
+      <div class="panel"><h2>지연된 작업</h2><div id="lateList"></div></div>
+      <div class="panel"><h2>앞으로 7일 안에 끝나야 하는 작업</h2><div id="weekList"></div></div>
+      <div class="panel"><h2>담당자별 현황</h2><div id="ownerTable"></div></div>
+    </section>
+
+    <section id="tab-settings" class="hidden">
+      <div class="panel">
+        <h2>데이터 백업 · 내보내기</h2>
+        <p class="hint">데이터는 서버가 아니라 <b>지금 사용하는 이 브라우저에만</b> 저장돼요.
+          브라우저 기록을 지우거나 다른 PC로 옮길 때를 대비해 가끔 백업 파일을 받아 두세요.</p>
+        <div class="toolbar" style="margin-top:10px">
+          <button class="ghost" id="bExport">백업 파일 받기 (.json)</button>
+          <button class="ghost" id="bImport">백업 파일 불러오기</button>
+          <button class="ghost" id="bCsv">현재 프로젝트 엑셀용 CSV 받기</button>
+          <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+        </div>
+      </div>
+      <div class="panel">
+        <h2>프로젝트 관리</h2>
+        <div class="toolbar"><button class="danger" id="projDel">현재 프로젝트 삭제</button></div>
+      </div>
+      <div class="panel">
+        <h2>라이선스</h2>
+        <p class="hint">라이선스 ID: <b id="licId"></b></p>
+        <div class="toolbar"><button class="danger" id="bLogout">이 브라우저에서 라이선스 해제</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ 작업 편집 ============ -->
+<div id="modal" class="modal hidden">
+  <div class="mcard">
+    <h2 id="mTitle">작업 추가</h2>
+    <label>작업 이름<input id="tName" maxlength="80"></label>
+    <div class="row2">
+      <label>단계(그룹)<input id="tGroup" list="groupList" placeholder="예: 기획, 디자인"></label>
+      <label>담당자<input id="tOwner" list="ownerList"></label>
+    </div>
+    <datalist id="groupList"></datalist><datalist id="ownerList"></datalist>
+    <div class="row2">
+      <label>시작일<input type="date" id="tStart"></label>
+      <label>종료일<input type="date" id="tEnd"></label>
+    </div>
+    <label>진행률 <b id="tProgVal">0%</b><input type="range" id="tProg" min="0" max="100" step="5"></label>
+    <div class="row2">
+      <label>색상<div class="colors" id="tColors"></div></label>
+      <label class="chk"><input type="checkbox" id="tMile"> 마일스톤 (하루짜리 중요 일정)</label>
+    </div>
+    <label>메모<textarea id="tMemo"></textarea></label>
+    <div class="mbtns">
+      <button class="danger" id="tDel">삭제</button>
+      <button class="ghost sm" id="tUp" title="위로">▲ 위로</button>
+      <button class="ghost sm" id="tDown" title="아래로">▼ 아래로</button>
+      <span class="sp"></span>
+      <button class="ghost" id="tCancel">취소</button>
+      <button id="tSave">저장</button>
+    </div>
+  </div>
+</div>
+<div class="tip hidden" id="tip"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   1. 라이선스 검증 (Ed25519 서명 검증 — 공개키만 포함, 비밀키 없음)
+   ===================================================================== */
+const LS_LIC = "gt_license_v1", LS_DATA = "gt_data_v1", LS_REV = "gt_revoked_cache_v1";
+
+const P = 2n ** 255n - 19n;
+const Q = 2n ** 252n + 27742317777372353535851937790883648493n;
+const mod = (a, m = P) => { const r = a % m; return r >= 0n ? r : r + m; };
+function powm(b, e, m = P) { let r = 1n; b = mod(b, m); while (e > 0n) { if (e & 1n) r = r * b % m; b = b * b % m; e >>= 1n; } return r; }
+const inv = x => powm(x, P - 2n);
+const D = mod(-121665n * inv(121666n));
+const SQRT_M1 = powm(2n, (P - 1n) / 4n);
+function ptAdd(a, b) {
+  const A = mod((a[1] - a[0]) * (b[1] - b[0])), B = mod((a[1] + a[0]) * (b[1] + b[0]));
+  const C = mod(2n * a[3] * b[3] * D), DD = mod(2n * a[2] * b[2]);
+  const E = B - A, F = DD - C, G = DD + C, H = B + A;
+  return [mod(E * F), mod(G * H), mod(F * G), mod(E * H)];
+}
+function ptMul(s, pt) { let r = [0n, 1n, 1n, 0n]; while (s > 0n) { if (s & 1n) r = ptAdd(r, pt); pt = ptAdd(pt, pt); s >>= 1n; } return r; }
+function recoverX(y, sign) {
+  if (y >= P) return null;
+  const x2 = mod((y * y - 1n) * inv(D * y * y + 1n));
+  if (x2 === 0n) return sign ? null : 0n;
+  let x = powm(x2, (P + 3n) / 8n);
+  if (mod(x * x - x2) !== 0n) x = mod(x * SQRT_M1);
+  if (mod(x * x - x2) !== 0n) return null;
+  if (Number(x & 1n) !== sign) x = P - x;
+  return x;
+}
+const GY = mod(4n * inv(5n)), GX = recoverX(GY, 0), BASE = [GX, GY, 1n, mod(GX * GY)];
+function leInt(b) { let r = 0n; for (let i = b.length - 1; i >= 0; i--) r = (r << 8n) | BigInt(b[i]); return r; }
+function decompress(b) {
+  let y = leInt(b); const sign = Number(y >> 255n); y &= (1n << 255n) - 1n;
+  const x = recoverX(y, sign); return x === null ? null : [x, y, 1n, mod(x * y)];
+}
+function ptEq(a, b) { return mod(a[0] * b[2] - b[0] * a[2]) === 0n && mod(a[1] * b[2] - b[1] * a[2]) === 0n; }
+async function edVerify(pub, msg, sig) {
+  if (pub.length !== 32 || sig.length !== 64) return false;
+  const A = decompress(pub), R = decompress(sig.slice(0, 32));
+  if (!A || !R) return false;
+  const s = leInt(sig.slice(32)); if (s >= Q) return false;
+  const buf = new Uint8Array(64 + msg.length);
+  buf.set(sig.slice(0, 32), 0); buf.set(pub, 32); buf.set(msg, 64);
+  const h = mod(leInt(new Uint8Array(await crypto.subtle.digest("SHA-512", buf))), Q);
+  return ptEq(ptMul(s, BASE), ptAdd(R, ptMul(h, A)));
+}
+function b64uDec(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+  return Uint8Array.from(atob(s), c => c.charCodeAt(0));
+}
+function hexBytes(h) { const a = new Uint8Array(h.length / 2); for (let i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+async function fetchRevoked() {
+  try {
+    const r = await fetch("revoked.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error();
+    const j = await r.json();
+    const list = Array.isArray(j.revoked) ? j.revoked.map(String) : [];
+    localStorage.setItem(LS_REV, JSON.stringify(list));
+    return list;
+  } catch (e) {
+    try { return JSON.parse(localStorage.getItem(LS_REV) || "[]"); } catch (_) { return []; }
+  }
+}
+async function checkLicense(key) {
+  key = (key || "").replace(/\s+/g, "");
+  const BAD = "라이선스 키 형식이 올바르지 않아요.";
+  const parts = key.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return { ok: false, msg: BAD };
+  let payload, sig;
+  try { payload = b64uDec(parts[0]); sig = b64uDec(parts[1]); } catch (e) { return { ok: false, msg: BAD }; }
+  if (!window.LICENSE_PUBLIC_KEY) return { ok: false, msg: "설정 파일(license-config.js)을 찾을 수 없어요." };
+  if (!window.crypto || !crypto.subtle) return { ok: false, msg: "https:// 주소로 접속해 주세요." };
+  let valid = false;
+  try { valid = await edVerify(hexBytes(window.LICENSE_PUBLIC_KEY), payload, sig); } catch (e) { valid = false; }
+  if (!valid) return { ok: false, msg: "유효하지 않은 라이선스 키예요." };
+  const id = new TextDecoder().decode(payload).split("|")[0];
+  const revoked = await fetchRevoked();
+  if (revoked.includes(id)) return { ok: false, msg: "사용이 중지된 라이선스예요. 판매자에게 문의해 주세요." };
+  return { ok: true, id, key };
+}
+
+const $ = id => document.getElementById(id);
+function showGate(msg) { $("app").classList.add("hidden"); $("gate").classList.remove("hidden"); $("gateMsg").textContent = msg || ""; }
+async function submitKey() {
+  $("keyBtn").disabled = true; $("gateMsg").style.color = "#777"; $("gateMsg").textContent = "확인 중…";
+  const r = await checkLicense($("keyInput").value);
+  $("keyBtn").disabled = false; $("gateMsg").style.color = "";
+  if (!r.ok) { $("gateMsg").textContent = r.msg; return; }
+  localStorage.setItem(LS_LIC, r.key);
+  startApp(r.id);
+}
+$("keyBtn").onclick = submitKey;
+$("keyInput").addEventListener("keydown", e => { if (e.key === "Enter") submitKey(); });
+async function boot() {
+  const k = localStorage.getItem(LS_LIC);
+  if (!k) return showGate("");
+  const r = await checkLicense(k);
+  if (r.ok) return startApp(r.id);
+  localStorage.removeItem(LS_LIC);
+  showGate(r.msg);
+}
+
+/* =====================================================================
+   2. 데이터 · 날짜 도우미
+   ===================================================================== */
+const DAY = 86400000;
+const COLORS = ["#2F5597", "#548235", "#C55A11", "#7030A0", "#1F9E89", "#D93025", "#BF9000", "#7F7F7F"];
+const dn = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d) / DAY; };
+const ds = n => new Date(n * DAY).toISOString().slice(0, 10);
+const todayN = () => { const t = new Date(); return Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / DAY; };
+const dow = n => new Date(n * DAY).getUTCDay();
+const md = n => { const d = new Date(n * DAY); return `${d.getUTCMonth() + 1}.${d.getUTCDate()}`; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || "");
+const durOf = t => dn(t.end) - dn(t.start) + 1;
+const isLate = t => t.progress < 100 && dn(t.end) < todayN();
+
+let DB, zoom = "day", editId = null, RANGE = null, firstRender = true;
+
+function sampleProject() {
+  const t = todayN();
+  const mk = (name, group, owner, s, len, prog, color, mile) => ({ id: uid(), name, group, owner, start: ds(t + s), end: ds(t + s + len - 1), progress: prog, color, milestone: !!mile, memo: "" });
+  return { id: uid(), name: "예시) 웹사이트 리뉴얼", tasks: [
+    mk("요구사항 정리", "기획", "김기획", -12, 4, 100, "#2F5597"),
+    mk("사이트맵·화면 설계", "기획", "김기획", -8, 6, 80, "#2F5597"),
+    mk("기획 확정 회의", "기획", "전체", -1, 1, 100, "#D93025", true),
+    mk("메인 디자인", "디자인", "이디자인", 0, 6, 40, "#7030A0"),
+    mk("상세 페이지 디자인", "디자인", "이디자인", 5, 6, 0, "#7030A0"),
+    mk("퍼블리싱", "개발", "박개발", 9, 7, 0, "#548235"),
+    mk("기능 개발", "개발", "박개발", 12, 10, 0, "#548235"),
+    mk("테스트·수정", "검수", "전체", 22, 5, 0, "#C55A11"),
+    mk("오픈", "검수", "전체", 27, 1, 0, "#D93025", true),
+  ] };
+}
+function cleanTask(t) {
+  if (!t || !isDate(t.start)) return null;
+  const end = isDate(t.end) && dn(t.end) >= dn(t.start) ? t.end : t.start;
+  return { id: String(t.id || uid()), name: String(t.name || "이름 없는 작업").slice(0, 80), group: String(t.group || ""), owner: String(t.owner || ""),
+    start: t.start, end: t.milestone ? t.start : end, progress: Math.max(0, Math.min(100, Math.round(+t.progress || 0))),
+    color: COLORS.includes(t.color) ? t.color : COLORS[0], milestone: !!t.milestone, memo: String(t.memo || "") };
+}
+function validDB(d) { return d && Array.isArray(d.projects) && d.projects.length && d.projects.every(p => p && Array.isArray(p.tasks)); }
+function normalize(d) {
+  d.projects = d.projects.map(p => ({ id: String(p.id || uid()), name: String(p.name || "프로젝트"), tasks: p.tasks.map(cleanTask).filter(Boolean) }));
+  if (!d.projects.some(p => p.id === d.current)) d.current = d.projects[0].id;
+  return d;
+}
+function loadDB() {
+  try { DB = JSON.parse(localStorage.getItem(LS_DATA)); } catch (e) { DB = null; }
+  if (validDB(DB)) DB = normalize(DB);
+  else { const p = sampleProject(); DB = { projects: [p], current: p.id }; saveDB(); }
+}
+function saveDB() { localStorage.setItem(LS_DATA, JSON.stringify(DB)); }
+const cur = () => DB.projects.find(p => p.id === DB.current) || DB.projects[0];
+const findTask = id => cur().tasks.find(t => t.id === id);
+
+/* =====================================================================
+   3. 화면 그리기
+   ===================================================================== */
+function renderProjects() {
+  $("projSel").innerHTML = DB.projects.map(p => `<option value="${esc(p.id)}"${p.id === DB.current ? " selected" : ""}>${esc(p.name)}</option>`).join("");
+  $("printTitle").textContent = cur().name;
+}
+function renderCards() {
+  const ts = cur().tasks, T = todayN();
+  let w = 0, wp = 0; ts.forEach(t => { const d = durOf(t); w += d; wp += d * t.progress; });
+  const pct = w ? wp / w : 0, done = ts.filter(t => t.progress >= 100).length, late = ts.filter(isLate).length;
+  const soon = ts.filter(t => t.progress < 100 && dn(t.end) >= T && dn(t.end) <= T + 6).length;
+  const span = ts.length ? `${md(Math.min(...ts.map(t => dn(t.start))))} ~ ${md(Math.max(...ts.map(t => dn(t.end))))}` : "-";
+  $("cards").innerHTML =
+    `<div class="card"><div class="l">전체 진행률 (기간 가중)</div><div class="v">${pct.toFixed(0)}%</div><div class="pbar"><i style="width:${pct}%"></i></div></div>` +
+    `<div class="card"><div class="l">완료 / 전체 작업</div><div class="v">${done} / ${ts.length}</div><div class="l" style="margin-top:6px">기간 ${span}</div></div>` +
+    `<div class="card"><div class="l">지연된 작업</div><div class="v ${late ? "red" : ""}">${late}개</div></div>` +
+    `<div class="card"><div class="l">7일 안에 마감</div><div class="v">${soon}개</div></div>`;
+}
+
+const ZW = { day: 30, week: 12, month: 4 };
+function renderGantt() {
+  const p = cur(), ts = p.tasks, dw = ZW[zoom], T = todayN();
+  const wrap = $("gwrap");
+  if (!ts.length) { wrap.innerHTML = `<div class="empty">아직 작업이 없어요. 오른쪽 위의 [+ 작업 추가]를 눌러 시작해 보세요.</div>`; RANGE = null; return; }
+  let lo = Math.min(T, ...ts.map(t => dn(t.start))) - 3, hi = Math.max(T, ...ts.map(t => dn(t.end))) + 10;
+  if (zoom !== "day") lo -= (dow(lo) + 6) % 7;            // 월요일부터
+  if (zoom === "month") lo = Date.UTC(new Date(lo * DAY).getUTCFullYear(), new Date(lo * DAY).getUTCMonth(), 1) / DAY;
+  hi = Math.max(hi, lo + Math.ceil(900 / dw));
+  const W = (hi - lo + 1) * dw, X = n => (n - lo) * dw;
+  RANGE = { lo, dw };
+
+  // 헤더
+  let head = "";
+  for (let d = lo; d <= hi;) {
+    const dt = new Date(d * DAY), y = dt.getUTCFullYear(), m = dt.getUTCMonth();
+    const end = Math.min(Date.UTC(y, m + 1, 1) / DAY - 1, hi), w = (end - d + 1) * dw;
+    head += `<div class="hc top" style="left:${X(d)}px;width:${w}px">${w > 70 ? `${y}년 ${m + 1}월` : `${m + 1}월`}</div>`;
+    d = end + 1;
+  }
+  if (zoom === "day") for (let d = lo; d <= hi; d++) {
+    const wd = dow(d);
+    head += `<div class="hc d ${wd === 0 || wd === 6 ? "we" : ""} ${d === T ? "td" : ""}" style="left:${X(d)}px;width:${dw}px">${new Date(d * DAY).getUTCDate()}</div>`;
+  } else if (zoom === "week") for (let d = lo; d <= hi; d += 7) {
+    head += `<div class="hc d" style="left:${X(d)}px;width:${7 * dw}px">${md(d)}</div>`;
+  }
+
+  // 배경 (주말 · 주 구분선 · 오늘)
+  let bg = "";
+  if (zoom !== "month") for (let d = lo; d <= hi; d++) { const wd = dow(d); if (wd === 0 || wd === 6) bg += `<div class="we" style="left:${X(d)}px;width:${dw}px"></div>`; }
+  for (let d = lo; d <= hi; d++) if (dow(d) === 1) bg += `<div class="wk" style="left:${X(d)}px"></div>`;
+  bg += `<div class="today" style="left:${X(T) + dw / 2 - 1}px" title="오늘"></div>`;
+
+  // 행
+  let rows = "";
+  for (let i = 0; i < ts.length; i++) {
+    const t = ts[i];
+    if (t.group && (i === 0 || ts[i - 1].group !== t.group)) {
+      let j = i; while (j + 1 < ts.length && ts[j + 1].group === t.group) j++;
+      const run = ts.slice(i, j + 1), s = Math.min(...run.map(x => dn(x.start))), e = Math.max(...run.map(x => dn(x.end)));
+      let w = 0, wp = 0; run.forEach(x => { const d = durOf(x); w += d; wp += d * x.progress; });
+      rows += `<div class="grow grp"><div class="gleft"><span class="nm">▸ ${esc(t.group)}</span><span class="ow"></span><span class="dt">${md(s)}~${md(e)}</span><span class="pc">${Math.round(wp / w)}%</span></div>
+        <div class="gtl" style="width:${W}px"><div class="gbar" style="left:${X(s)}px;width:${(e - s + 1) * dw}px"></div></div></div>`;
+    }
+    const late = isLate(t), x = X(dn(t.start)), w = durOf(t) * dw;
+    const label = esc(t.name) + (t.owner ? ` · ${esc(t.owner)}` : "");
+    const shape = t.milestone
+      ? `<div class="ms ${late ? "late" : ""}" data-id="${esc(t.id)}" style="left:${x + dw / 2 - 8}px;background:${t.color}"></div><span class="mlbl" style="left:${x + dw / 2 + 14}px">${label}</span>`
+      : `<div class="bar ${late ? "late" : ""}" data-id="${esc(t.id)}" style="left:${x}px;width:${w}px;background:${t.color}44"><div class="pg" style="width:${t.progress}%;background:${t.color}"></div><span class="bl">${label}</span><div class="rz"></div></div>`;
+    rows += `<div class="grow"><div class="gleft"><span class="nm ${late ? "red" : ""}" data-open="${esc(t.id)}" title="${esc(t.memo || t.name)}">${t.milestone ? "◆ " : ""}${esc(t.name)}</span>
+      <span class="ow">${esc(t.owner)}</span><span class="dt">${md(dn(t.start))}${t.milestone ? "" : "~" + md(dn(t.end))}</span><span class="pc">${t.progress}%</span></div>
+      <div class="gtl" style="width:${W}px">${shape}</div></div>`;
+  }
+
+  const sl = wrap.scrollLeft, st = wrap.scrollTop;
+  wrap.innerHTML = `<div style="width:calc(var(--LW) + ${W}px)">
+    <div class="grow ghead"><div class="gleft" style="height:46px"><span>작업</span><span>담당</span><span>기간</span><span style="text-align:right">진행</span></div><div class="gtl" style="width:${W}px">${head}</div></div>
+    <div class="gbody"><div class="gbg" style="left:var(--LW);width:${W}px">${bg}</div>${rows}</div></div>`;
+  if (firstRender) { firstRender = false; scrollToToday(); } else { wrap.scrollLeft = sl; wrap.scrollTop = st; }
+}
+function scrollToToday() { if (RANGE) $("gwrap").scrollLeft = Math.max(0, (todayN() - RANGE.lo) * RANGE.dw - 160); }
+
+function taskTable(list, extra) {
+  if (!list.length) return `<div class="empty">해당하는 작업이 없어요.</div>`;
+  return `<table><tr><th>작업</th><th>단계</th><th>담당</th><th>시작</th><th>종료</th><th>진행률</th><th>${extra.h}</th></tr>` +
+    list.map(t => `<tr><td class="link" data-open="${esc(t.id)}">${esc(t.name)}</td><td>${esc(t.group)}</td><td>${esc(t.owner)}</td><td>${t.start}</td><td>${t.end}</td><td class="n">${t.progress}%</td><td class="n">${extra.f(t)}</td></tr>`).join("") + `</table>`;
+}
+function renderList() {
+  const ts = cur().tasks, T = todayN();
+  const late = ts.filter(isLate).sort((a, b) => dn(a.end) - dn(b.end));
+  $("lateList").innerHTML = taskTable(late, { h: "지연", f: t => `<span class="red">${T - dn(t.end)}일</span>` });
+  const soon = ts.filter(t => t.progress < 100 && dn(t.end) >= T && dn(t.end) <= T + 6).sort((a, b) => dn(a.end) - dn(b.end));
+  $("weekList").innerHTML = taskTable(soon, { h: "남은 기간", f: t => dn(t.end) === T ? "오늘 마감" : `D-${dn(t.end) - T}` });
+  const owners = {};
+  ts.forEach(t => { const k = t.owner || "(담당자 없음)"; (owners[k] = owners[k] || []).push(t); });
+  const keys = Object.keys(owners).sort();
+  $("ownerTable").innerHTML = keys.length ? `<table><tr><th>담당자</th><th>작업 수</th><th>완료</th><th>진행 중</th><th>지연</th><th>평균 진행률</th></tr>` +
+    keys.map(k => { const a = owners[k]; const late = a.filter(isLate).length;
+      return `<tr><td>${esc(k)}</td><td class="n">${a.length}</td><td class="n">${a.filter(t => t.progress >= 100).length}</td><td class="n">${a.filter(t => t.progress > 0 && t.progress < 100).length}</td>
+        <td class="n ${late ? "red" : ""}">${late}</td><td class="n">${Math.round(a.reduce((s, t) => s + t.progress, 0) / a.length)}%</td></tr>`; }).join("") + `</table>`
+    : `<div class="empty">작업이 없어요.</div>`;
+}
+
+let TAB = "chart";
+function render() {
+  renderProjects(); renderCards();
+  if (TAB === "chart") renderGantt();
+  if (TAB === "list") renderList();
+}
+function showTab(name) {
+  TAB = name;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  ["chart", "list", "settings"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== name));
+  render();
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+/* =====================================================================
+   4. 조작: 드래그 · 작업 편집 · 프로젝트
+   ===================================================================== */
+let drag = null;
+const tip = $("tip");
+$("gwrap").addEventListener("pointerdown", e => {
+  const el = e.target.closest(".bar, .ms");
+  if (!el || e.button !== 0) return;
+  const t = findTask(el.dataset.id); if (!t) return;
+  drag = { t, el, x0: e.clientX, dd: 0, moved: false, mode: e.target.classList.contains("rz") ? "rz" : "mv",
+    s: dn(t.start), e: dn(t.end), left: parseFloat(el.style.left), width: parseFloat(el.style.width) || 0 };
+  el.setPointerCapture(e.pointerId); el.classList.add("dragging"); e.preventDefault();
+});
+$("gwrap").addEventListener("pointermove", e => {
+  if (!drag || !RANGE) return;
+  const dx = e.clientX - drag.x0; if (Math.abs(dx) > 3) drag.moved = true;
+  const dd = Math.round(dx / RANGE.dw); drag.dd = dd;
+  let s = drag.s, en = drag.e;
+  if (drag.mode === "mv") { drag.el.style.left = (drag.left + dd * RANGE.dw) + "px"; s += dd; en += dd; }
+  else { en = Math.max(drag.s, drag.e + dd); drag.el.style.width = ((en - drag.s + 1) * RANGE.dw) + "px"; }
+  if (drag.moved) { tip.classList.remove("hidden"); tip.style.left = (e.clientX + 12) + "px"; tip.style.top = (e.clientY + 14) + "px";
+    tip.textContent = drag.t.milestone ? ds(s) : `${ds(s)} ~ ${ds(en)} (${en - s + 1}일)`; }
+});
+function endDrag() {
+  if (!drag) return;
+  const d = drag; drag = null; tip.classList.add("hidden"); d.el.classList.remove("dragging");
+  if (!d.moved) return openTask(d.t.id);
+  if (d.mode === "mv") { d.t.start = ds(d.s + d.dd); d.t.end = ds(d.e + d.dd); }
+  else d.t.end = ds(Math.max(d.s, d.e + d.dd));
+  saveDB(); render();
+}
+$("gwrap").addEventListener("pointerup", endDrag);
+$("gwrap").addEventListener("pointercancel", endDrag);
+document.addEventListener("click", e => { const o = e.target.closest("[data-open]"); if (o) openTask(o.dataset.open); });
+
+let selColor = COLORS[0];
+function paintColors() { $("tColors").innerHTML = COLORS.map(c => `<span data-c="${c}" class="${c === selColor ? "on" : ""}" style="background:${c}"></span>`).join(""); }
+$("tColors").onclick = e => { if (e.target.dataset.c) { selColor = e.target.dataset.c; paintColors(); } };
+$("tProg").oninput = () => $("tProgVal").textContent = $("tProg").value + "%";
+$("tMile").onchange = () => { $("tEnd").disabled = $("tMile").checked; };
+
+function openTask(id) {
+  const t = id ? findTask(id) : null; if (id && !t) return;
+  editId = t ? t.id : null;
+  const ts = cur().tasks, T = todayN();
+  $("groupList").innerHTML = [...new Set(ts.map(x => x.group).filter(Boolean))].map(g => `<option value="${esc(g)}">`).join("");
+  $("ownerList").innerHTML = [...new Set(ts.map(x => x.owner).filter(Boolean))].map(g => `<option value="${esc(g)}">`).join("");
+  const last = ts[ts.length - 1];
+  $("mTitle").textContent = t ? "작업 수정" : "작업 추가";
+  $("tName").value = t ? t.name : "";
+  $("tGroup").value = t ? t.group : (last ? last.group : "");
+  $("tOwner").value = t ? t.owner : "";
+  $("tStart").value = t ? t.start : ds(T);
+  $("tEnd").value = t ? t.end : ds(T + 4);
+  $("tProg").value = t ? t.progress : 0; $("tProgVal").textContent = $("tProg").value + "%";
+  $("tMile").checked = t ? t.milestone : false; $("tEnd").disabled = $("tMile").checked;
+  $("tMemo").value = t ? t.memo : "";
+  selColor = t ? t.color : (last ? last.color : COLORS[0]); paintColors();
+  ["tDel", "tUp", "tDown"].forEach(b => $(b).classList.toggle("hidden", !t));
+  $("modal").classList.remove("hidden");
+  setTimeout(() => $("tName").focus(), 30);
+}
+function closeTask() { $("modal").classList.add("hidden"); editId = null; }
+$("tCancel").onclick = closeTask;
+$("modal").addEventListener("mousedown", e => { if (e.target === $("modal")) closeTask(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("modal").classList.contains("hidden")) closeTask(); });
+$("tSave").onclick = () => {
+  const name = $("tName").value.trim(); if (!name) return alert("작업 이름을 입력해 주세요.");
+  let s = $("tStart").value, en = $("tEnd").value;
+  if (!isDate(s)) return alert("시작일을 입력해 주세요.");
+  if ($("tMile").checked || !isDate(en)) en = s;
+  if (dn(en) < dn(s)) return alert("종료일이 시작일보다 빨라요.");
+  const data = { name, group: $("tGroup").value.trim(), owner: $("tOwner").value.trim(), start: s, end: en,
+    progress: +$("tProg").value, color: selColor, milestone: $("tMile").checked, memo: $("tMemo").value.trim() };
+  const ts = cur().tasks;
+  if (editId) Object.assign(findTask(editId), data);
+  else {
+    const t = { id: uid(), ...data };
+    let at = -1; for (let i = 0; i < ts.length; i++) if (ts[i].group === t.group) at = i;   // 같은 단계의 마지막 뒤에 추가
+    if (at >= 0 && t.group) ts.splice(at + 1, 0, t); else ts.push(t);
+  }
+  saveDB(); closeTask(); render();
+};
+$("tName").addEventListener("keydown", e => { if (e.key === "Enter") $("tSave").click(); });
+$("tDel").onclick = () => {
+  if (!editId || !confirm("이 작업을 삭제할까요?")) return;
+  const p = cur(); p.tasks = p.tasks.filter(t => t.id !== editId); saveDB(); closeTask(); render();
+};
+function moveTask(dir) {
+  const ts = cur().tasks, i = ts.findIndex(t => t.id === editId), j = i + dir;
+  if (i < 0 || j < 0 || j >= ts.length) return;
+  [ts[i], ts[j]] = [ts[j], ts[i]]; saveDB(); render();
+}
+$("tUp").onclick = () => moveTask(-1);
+$("tDown").onclick = () => moveTask(1);
+$("taskAdd").onclick = () => openTask(null);
+
+$("projSel").onchange = () => { DB.current = $("projSel").value; saveDB(); firstRender = true; render(); };
+$("projNew").onclick = () => {
+  const name = (prompt("새 프로젝트 이름을 입력해 주세요.", "새 프로젝트") || "").trim(); if (!name) return;
+  const p = { id: uid(), name: name.slice(0, 60), tasks: [] }; DB.projects.push(p); DB.current = p.id; saveDB(); firstRender = true; render();
+};
+$("projRename").onclick = () => {
+  const p = cur(); const name = (prompt("프로젝트 이름", p.name) || "").trim(); if (!name) return;
+  p.name = name.slice(0, 60); saveDB(); render();
+};
+$("projDel").onclick = () => {
+  const p = cur();
+  if (!confirm(`'${p.name}' 프로젝트와 작업 ${p.tasks.length}개를 삭제할까요? 되돌릴 수 없어요.`)) return;
+  DB.projects = DB.projects.filter(x => x.id !== p.id);
+  if (!DB.projects.length) DB.projects.push({ id: uid(), name: "새 프로젝트", tasks: [] });
+  DB.current = DB.projects[0].id; saveDB(); firstRender = true; render(); alert("삭제했어요.");
+};
+document.querySelectorAll(".zoom button").forEach(b => b.onclick = () => {
+  zoom = b.dataset.z; document.querySelectorAll(".zoom button").forEach(x => x.classList.toggle("on", x === b));
+  firstRender = true; renderGantt();
+});
+$("goToday").onclick = scrollToToday;
+$("printBtn").onclick = () => window.print();
+
+/* ---------- 백업 ---------- */
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const stamp = () => ds(todayN()).replace(/-/g, "");
+$("bExport").onclick = () => download(`간트차트_백업_${stamp()}.json`, JSON.stringify(DB, null, 1), "application/json");
+$("bImport").onclick = () => $("importFile").click();
+$("importFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (!validDB(d)) throw new Error();
+    normalize(d);
+    const n = d.projects.reduce((s, p) => s + p.tasks.length, 0);
+    if (!confirm(`백업 파일의 프로젝트 ${d.projects.length}개, 작업 ${n}개로 현재 데이터를 바꿀까요?`)) return;
+    DB = d; saveDB(); firstRender = true; render(); alert("불러왔어요.");
+  } catch (err) { alert("올바른 백업 파일이 아니에요."); }
+};
+$("bCsv").onclick = () => {
+  const q = s => `"${String(s ?? "").replace(/"/g, '""')}"`;
+  const rows = [["단계", "작업", "담당자", "시작일", "종료일", "기간(일)", "진행률(%)", "마일스톤", "지연", "메모"]].concat(
+    cur().tasks.map(t => [t.group, t.name, t.owner, t.start, t.end, durOf(t), t.progress, t.milestone ? "O" : "", isLate(t) ? "지연" : "", t.memo]));
+  download(`${cur().name}_${stamp()}.csv`, "﻿" + rows.map(r => r.map(q).join(",")).join("\r\n"), "text/csv");
+};
+$("bLogout").onclick = () => { if (confirm("이 브라우저에서 라이선스를 해제할까요? (데이터는 남아 있어요)")) { localStorage.removeItem(LS_LIC); location.reload(); } };
+
+function startApp(id) {
+  $("gate").classList.add("hidden"); $("app").classList.remove("hidden");
+  $("licId").textContent = id;
+  loadDB(); showTab("chart");
+}
+boot();
+</script>
+</body>
+</html>
